@@ -1,0 +1,405 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Darvas-Radar</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: ein Steuerband oben, darunter zwei Signal-Spalten (Ausbruch oben / unten) als Karten mit Box-Chart, Regeln und Tabelle darunter */
+:root {
+  --bg: #f3f5f4;
+  --surface: #ffffff;
+  --fg: #16201d;
+  --muted: #5d6b66;
+  --line: #d9e0dd;
+  --accent: #1f5e57;
+  --up: #17804a;
+  --up-soft: #e2f3e9;
+  --down: #b4322c;
+  --down-soft: #f8e4e2;
+  --box: #c58b17;
+  --font-display: "Bricolage Grotesque", "Segoe UI", system-ui, sans-serif;
+  --font-body: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
+  --font-data: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #111715; --surface: #18201d; --fg: #e6ece9; --muted: #93a29c; --line: #2b3632;
+    --accent: #6fc2b6; --up: #4fcb85; --up-soft: #173326; --down: #f0746b; --down-soft: #3a1d1b; --box: #e0aa3e;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #111715; --surface: #18201d; --fg: #e6ece9; --muted: #93a29c; --line: #2b3632;
+  --accent: #6fc2b6; --up: #4fcb85; --up-soft: #173326; --down: #f0746b; --down-soft: #3a1d1b; --box: #e0aa3e;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body {
+  background: var(--bg); color: var(--fg); font-family: var(--font-body); font-size: 15px; line-height: 1.5;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 24px 48px;
+}
+.wrap { max-width: 1180px; margin: 0 auto; display: flex; flex-direction: column; gap: 28px; }
+h1, h2, h3 { font-family: var(--font-display); text-wrap: balance; margin: 0; }
+h1 { font-size: clamp(1.8rem, 4vw, 2.6rem); font-weight: 800; letter-spacing: -0.02em; }
+h2 { font-size: 1.3rem; font-weight: 600; }
+.num, .mono { font-family: var(--font-data); font-variant-numeric: tabular-nums; }
+.muted { color: var(--muted); }
+header { display: flex; flex-wrap: wrap; gap: 16px 32px; align-items: flex-end; justify-content: space-between; }
+header .lede { max-width: 62ch; margin: 6px 0 0; color: var(--muted); }
+.stand { display: flex; flex-direction: column; gap: 8px; align-items: flex-start; min-width: 0; }
+.stand .when { font-size: 0.85rem; color: var(--muted); }
+button { font: inherit; cursor: pointer; }
+.btn { display: inline-block; text-decoration: none; background: var(--accent); color: var(--surface); border: 0; border-radius: 6px; padding: 9px 16px; font-weight: 600; }
+.btn:disabled { opacity: 0.6; cursor: progress; }
+.btn:focus-visible, select:focus-visible, summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.status { font-size: 0.85rem; color: var(--muted); max-width: 46ch; }
+.status.err { color: var(--down); }
+.controls { display: flex; flex-wrap: wrap; gap: 12px 24px; padding: 14px 16px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); }
+.controls label { display: flex; flex-direction: column; gap: 4px; font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
+.controls select { font: inherit; font-size: 0.95rem; padding: 5px 8px; border: 1px solid var(--line); border-radius: 5px; background: var(--bg); color: var(--fg); text-transform: none; letter-spacing: 0; }
+.cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 520px), 1fr)); gap: 28px; }
+.col { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.col-head { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; border-bottom: 2px solid var(--fg); padding-bottom: 8px; }
+.col-head .tag { font-family: var(--font-data); font-size: 0.8rem; padding: 2px 8px; border-radius: 4px; font-weight: 500; }
+.col.up .tag { background: var(--up-soft); color: var(--up); }
+.col.down .tag { background: var(--down-soft); color: var(--down); }
+.col-head p { margin: 0; flex-basis: 100%; font-size: 0.88rem; color: var(--muted); }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 14px 16px; display: grid; grid-template-columns: 1fr auto; gap: 6px 16px; min-width: 0; }
+.card .who { min-width: 0; }
+.card .name { font-weight: 600; font-size: 1.02rem; overflow-wrap: anywhere; }
+.card .sym { font-family: var(--font-data); font-size: 0.8rem; color: var(--muted); }
+.card .px { text-align: right; }
+.card .px .p { font-family: var(--font-data); font-size: 1.05rem; font-weight: 500; }
+.card .px .brk { font-family: var(--font-data); font-size: 0.82rem; }
+.col.up .brk { color: var(--up); }
+.col.down .brk { color: var(--down); }
+.card svg { grid-column: 1 / -1; width: 100%; height: 86px; display: block; }
+.facts { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 0.82rem; color: var(--muted); }
+.facts b { font-family: var(--font-data); font-weight: 500; color: var(--fg); }
+.chips { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 6px; }
+.chip { font-size: 0.76rem; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--line); font-family: var(--font-data); }
+.chip.g { background: var(--up-soft); border-color: transparent; color: var(--up); }
+.chip.b { background: var(--down-soft); border-color: transparent; color: var(--down); }
+.empty { border: 1px dashed var(--line); border-radius: 8px; padding: 16px; color: var(--muted); font-size: 0.92rem; }
+details { border-top: 1px solid var(--line); padding-top: 14px; }
+summary { cursor: pointer; font-family: var(--font-display); font-weight: 600; font-size: 1.1rem; }
+.rules { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: 12px 28px; margin-top: 12px; }
+.rules section { min-width: 0; }
+.rules h3 { font-size: 0.98rem; margin-bottom: 4px; }
+.rules p, .rules li { font-size: 0.9rem; max-width: 65ch; }
+.rules ul { padding-left: 18px; margin: 4px 0; }
+.tablewrap { overflow-x: auto; margin-top: 12px; }
+table { border-collapse: collapse; width: 100%; font-size: 0.85rem; min-width: 760px; }
+th, td { text-align: left; padding: 6px 10px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+th { font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); font-weight: 600; }
+td.r, th.r { text-align: right; }
+td.up { color: var(--up); } td.down { color: var(--down); }
+.disclaimer { font-size: 0.82rem; color: var(--muted); border-left: 3px solid var(--box); padding: 4px 12px; max-width: 80ch; }
+@media (prefers-reduced-motion: no-preference) { .card { transition: border-color .15s; } .card:hover { border-color: var(--accent); } }
+</style>
+</head>
+<body>
+
+<div class="wrap">
+  <header>
+    <div>
+      <h1>Darvas-Radar</h1>
+      <p class="lede">Große Aktien aus USA, Europa, Japan, Kanada und Australien, die gerade aus ihrer Darvas-Box ausbrechen. Oben mit soliden Zahlen, unten mit schwachen.</p>
+    </div>
+    <div class="stand">
+      <span class="when" id="when">Kursstand wird geladen …</span>
+      <a class="btn" id="refresh" href="#" target="_blank" rel="noopener">Jetzt aktualisieren</a>
+      <span class="status" id="status">Aktualisiert sich werktags alle 2 Stunden von selbst. Der Button startet die Aktualisierung sofort auf GitHub (dort „Run workflow“ klicken, nach ca. 3 Minuten neu laden).</span>
+    </div>
+  </header>
+
+  <div class="controls" role="group" aria-label="Filter">
+    <label for="win">Ausbruch innerhalb
+      <select id="win"><option value="5">5 Handelstagen</option><option value="10" selected>10 Handelstagen</option><option value="20">20 Handelstagen</option></select>
+    </label>
+    <label for="minGood">Fundamental-Score oben
+      <select id="minGood"><option value="5">5 von 5</option><option value="4" selected>mind. 4 von 5</option><option value="3">mind. 3 von 5</option></select>
+    </label>
+    <label for="minBad">Schwäche-Score unten
+      <select id="minBad"><option value="3">mind. 3 von 5</option><option value="2" selected>mind. 2 von 5</option><option value="1">mind. 1 von 5</option></select>
+    </label>
+    <label for="maxHi">Abstand zum 52-W-Hoch (oben)
+      <select id="maxHi"><option value="0.05">max. 5 %</option><option value="0.10" selected>max. 10 %</option><option value="0.25">max. 25 %</option></select>
+    </label>
+    <label for="region">Region
+      <select id="region"><option value="">Alle</option><option value="US">USA</option><option value="EU">Europa</option><option value="JP">Japan</option><option value="CA_AU">Kanada / Australien</option></select>
+    </label>
+  </div>
+
+  <div class="cols">
+    <div class="col up">
+      <div class="col-head"><h2>Ausbruch nach oben</h2><span class="tag" id="upCount">–</span>
+        <p>Schlusskurs über der Box-Oberkante, nahe am 52-Wochen-Hoch, solide Fundamentaldaten. Sortiert nach 6-Monats-Momentum.</p></div>
+      <div id="upList"><div class="empty">Daten werden geladen …</div></div>
+    </div>
+    <div class="col down">
+      <div class="col-head"><h2>Ausbruch nach unten</h2><span class="tag" id="downCount">–</span>
+        <p>Schlusskurs unter der Box-Unterkante, unter dem 200-Tage-Schnitt, schwache Fundamentaldaten. Die schwächsten zuerst.</p></div>
+      <div id="downList"><div class="empty">Daten werden geladen …</div></div>
+    </div>
+  </div>
+
+  <details>
+    <summary>So wird gerechnet</summary>
+    <div class="rules">
+      <section>
+        <h3>Darvas-Box</h3>
+        <p>Berechnet auf Tagesschlusskursen der letzten 12 Monate.</p>
+        <ul>
+          <li>Oberkante: ein Hoch, das an 3 folgenden Tagen nicht überschritten wird.</li>
+          <li>Unterkante: das Tief danach, das an 3 folgenden Tagen nicht unterschritten wird.</li>
+          <li>Ausbruch: ein Schlusskurs über der Oberkante (oben) oder unter der Unterkante (unten). Der Kurs muss heute noch jenseits der Kante liegen.</li>
+        </ul>
+      </section>
+      <section>
+        <h3>Solide Fundamentaldaten (je 1 Punkt)</h3>
+        <ul>
+          <li>Nettomarge mindestens 8 %</li>
+          <li>Eigenkapitalrendite mindestens 12 %</li>
+          <li>Finanzschulden höchstens 1× Eigenkapital</li>
+          <li>Freier Cashflow positiv</li>
+          <li>Umsatz im letzten Geschäftsjahr gewachsen</li>
+        </ul>
+      </section>
+      <section>
+        <h3>Schwache Fundamentaldaten (je 1 Punkt)</h3>
+        <ul>
+          <li>Nettomarge unter 3 %</li>
+          <li>Eigenkapitalrendite unter 5 % oder negatives Eigenkapital</li>
+          <li>Finanzschulden über 2× Eigenkapital</li>
+          <li>Freier Cashflow negativ</li>
+          <li>Umsatz geschrumpft</li>
+        </ul>
+      </section>
+      <section>
+        <h3>Daten</h3>
+        <p>Kurse und Bilanzkennzahlen von Yahoo Finance (öffentlich, leicht verzögert). Kennzahlen sind die letzten 12 Monate bzw. das letzte Geschäftsjahr. Banken und Versicherer passen schlecht in das Schulden- und Cashflow-Raster.</p>
+        <p class="muted" id="universeNote"></p>
+      </section>
+    </div>
+  </details>
+
+  <details>
+    <summary>Alle aktuellen Ausbrüche ohne Fundamental-Filter</summary>
+    <div class="tablewrap"><table id="allTable"><thead><tr>
+      <th>Aktie</th><th>Richtung</th><th class="r">vor Tagen</th><th class="r">Kurs</th><th class="r">6 M</th><th class="r">zum 52-W-Hoch</th><th class="r">Solide</th><th class="r">Schwach</th>
+    </tr></thead><tbody></tbody></table></div>
+  </details>
+
+  <p class="disclaimer">Keine Anlageberatung. Das Radar ist ein mechanischer Filter auf öffentlichen Daten und kann Fehler oder veraltete Werte enthalten. Prüfe jede Aktie selbst, bevor du handelst.</p>
+</div>
+
+<script>
+(function () {
+  var REGION = { US: 'USA', EU: 'Europa', JP: 'Japan', CA_AU: 'Kanada/Australien' };
+  var D = null;
+
+  function darvas(c, k) {
+    k = k || 3;
+    var n = c.length, ev = [], box = null, start = 0, j;
+    outer: while (start < n - 1) {
+      var hi = start, topIdx = -1;
+      for (j = start + 1; j < n; j++) {
+        if (c[j] > c[hi]) hi = j;
+        else if (j - hi >= k) { topIdx = hi; break; }
+      }
+      if (topIdx < 0) break;
+      var top = c[topIdx], lo = topIdx + 1, botIdx = -1;
+      for (j = topIdx + 1; j < n; j++) {
+        if (c[j] > top) { start = j; continue outer; }
+        if (c[j] < c[lo]) lo = j;
+        else if (j - lo >= k) { botIdx = lo; break; }
+      }
+      if (botIdx < 0) break;
+      var bot = c[botIdx], m;
+      box = { top: top, bot: bot, from: topIdx };
+      for (m = j + 1; m < n; m++) {
+        if (c[m] > top) { ev.push({ t: 'up', i: m, top: top, bot: bot, from: topIdx }); box = null; break; }
+        if (c[m] < bot) { ev.push({ t: 'down', i: m, top: top, bot: bot, from: topIdx }); box = null; break; }
+      }
+      if (m >= n) break;
+      start = m;
+    }
+    return { ev: ev, box: box };
+  }
+
+  function analyze(c, win) {
+    var n = c.length;
+    if (n < 150) return null;
+    var p = c[n - 1], d = darvas(c, 3);
+    var last = d.ev.length ? d.ev[d.ev.length - 1] : null, sig = null;
+    if (last && last.i >= n - win) {
+      if (last.t === 'up' && p > last.top) sig = 'up';
+      if (last.t === 'down' && p < last.bot) sig = 'down';
+    }
+    var hi52 = Math.max.apply(null, c), lo52 = Math.min.apply(null, c), s = 0;
+    for (var i = n - 200; i < n; i++) s += c[Math.max(i, 0)];
+    return { p: p, n: n, sig: sig, ev: last, r6: p / c[Math.max(0, n - 127)] - 1, hi: p / hi52 - 1, lo: p / lo52 - 1, sma: p / (s / 200) - 1 };
+  }
+
+  function goodPts(f) {
+    var out = [];
+    out.push(['Marge', f.nm, f.nm != null && f.nm >= 0.08, pct]);
+    out.push(['EK-Rendite', f.roe, f.roe != null && f.roe >= 0.12, pct]);
+    out.push(['Schulden/EK', f.de, f.de != null && f.de <= 1, mult]);
+    out.push(['FCF-Marge', f.fm, f.fm != null && f.fm > 0, pct]);
+    out.push(['Umsatz', f.g, f.g != null && f.g > 0, pctS]);
+    return out;
+  }
+  function badPts(f) {
+    var out = [];
+    out.push(['Marge', f.nm, f.nm != null && f.nm < 0.03, pct]);
+    out.push(['EK-Rendite', f.roe, f.roe != null && f.roe < 0.05, pct]);
+    out.push(['Schulden/EK', f.de, f.de != null && f.de > 2, mult]);
+    out.push(['FCF-Marge', f.fm, f.fm != null && f.fm < 0, pct]);
+    out.push(['Umsatz', f.g, f.g != null && f.g < 0, pctS]);
+    return out;
+  }
+  function score(pts) { return pts.filter(function (x) { return x[2]; }).length; }
+
+  var nf1 = new Intl.NumberFormat('de-DE', { maximumFractionDigits: 1, minimumFractionDigits: 1 });
+  function pct(x) { if (x == null) return 'k. A.'; if (x === -9) return 'neg. EK'; return nf1.format(x * 100) + ' %'; }
+  function pctS(x) { if (x == null) return 'k. A.'; return (x > 0 ? '+' : '') + nf1.format(x * 100) + ' %'; }
+  function mult(x) { if (x == null) return 'k. A.'; if (x === 99) return 'neg. EK'; return nf1.format(x) + '×'; }
+  function price(x, cur) {
+    var dig = x >= 1000 ? 0 : 2;
+    return new Intl.NumberFormat('de-DE', { minimumFractionDigits: dig, maximumFractionDigits: dig }).format(x) + ' ' + (cur || '');
+  }
+  function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+  var SVGNS = 'http://www.w3.org/2000/svg';
+  function sv(tag, attrs) { var e = document.createElementNS(SVGNS, tag); for (var k in attrs) e.setAttribute(k, attrs[k]); return e; }
+
+  function chart(c, a, dir) {
+    var N = Math.min(120, c.length), off = c.length - N, s = c.slice(off);
+    var W = 520, H = 86, pad = 4;
+    var lo = Math.min.apply(null, s), hi = Math.max.apply(null, s);
+    if (a.ev) { lo = Math.min(lo, a.ev.bot); hi = Math.max(hi, a.ev.top); }
+    var y = function (v) { return pad + (H - 2 * pad) * (1 - (v - lo) / ((hi - lo) || 1)); };
+    var x = function (i) { return (W - 8) * i / (N - 1); };
+    var svg = sv('svg', { viewBox: '0 0 ' + W + ' ' + H, preserveAspectRatio: 'none', role: 'img', 'aria-label': 'Kursverlauf der letzten ' + N + ' Handelstage mit Darvas-Box' });
+    if (a.ev) {
+      var f = Math.max(0, a.ev.from - off), t = Math.max(0, a.ev.i - off);
+      var rect = sv('rect', { x: x(f), y: y(a.ev.top), width: Math.max(2, x(t) - x(f)), height: Math.max(1, y(a.ev.bot) - y(a.ev.top)), fill: 'var(--box)', 'fill-opacity': '0.14', stroke: 'var(--box)', 'stroke-width': '1', 'vector-effect': 'non-scaling-stroke' });
+      svg.appendChild(rect);
+      var lvl = dir === 'up' ? a.ev.top : a.ev.bot;
+      svg.appendChild(sv('line', { x1: x(f), x2: W, y1: y(lvl), y2: y(lvl), stroke: 'var(--box)', 'stroke-dasharray': '4 3', 'stroke-width': '1', 'vector-effect': 'non-scaling-stroke' }));
+    }
+    var d = '';
+    for (var i = 0; i < N; i++) d += (i ? 'L' : 'M') + x(i).toFixed(1) + ' ' + y(s[i]).toFixed(1);
+    var col = dir === 'up' ? 'var(--up)' : 'var(--down)';
+    svg.appendChild(sv('path', { d: d + 'L' + x(N - 1).toFixed(1) + ' ' + H + 'L0 ' + H + 'Z', fill: col, 'fill-opacity': '0.08', stroke: 'none' }));
+    svg.appendChild(sv('path', { d: d, fill: 'none', stroke: col, 'stroke-width': '1.6', 'vector-effect': 'non-scaling-stroke', 'stroke-linejoin': 'round' }));
+    svg.appendChild(sv('circle', { cx: x(N - 1), cy: y(s[N - 1]), r: '3', fill: col }));
+    return svg;
+  }
+
+  function card(r, dir) {
+    var m = D.meta[r.sym] || {}, a = r.a, c = el('div', 'card');
+    var who = el('div', 'who');
+    who.appendChild(el('div', 'name', m.n || r.sym));
+    who.appendChild(el('div', 'sym', r.sym + ' · ' + (REGION[D.reg[r.sym]] || '')));
+    c.appendChild(who);
+    var px = el('div', 'px');
+    px.appendChild(el('div', 'p', price(a.p, m.cur)));
+    var lvl = dir === 'up' ? a.ev.top : a.ev.bot;
+    px.appendChild(el('div', 'brk', pctS(a.p / lvl - 1) + (dir === 'up' ? ' über Box' : ' unter Box')));
+    c.appendChild(px);
+    c.appendChild(chart(D.P[r.sym].c, a, dir));
+    var facts = el('div', 'facts');
+    function fact(label, val) { var s = el('span', null, label + ' '); s.appendChild(el('b', null, val)); facts.appendChild(s); }
+    var ago = a.n - 1 - a.ev.i;
+    fact('Ausbruch', ago === 0 ? 'heute' : 'vor ' + ago + ' T.');
+    fact('Box', price(a.ev.bot, '') + '–' + price(a.ev.top, ''));
+    fact('6 M', pctS(a.r6));
+    fact(dir === 'up' ? 'zum Hoch' : 'zum Tief', pctS(dir === 'up' ? a.hi : a.lo));
+    c.appendChild(facts);
+    var chips = el('div', 'chips'), pts = dir === 'up' ? r.gp : r.bp;
+    pts.forEach(function (p) { chips.appendChild(el('span', 'chip' + (p[2] ? (dir === 'up' ? ' g' : ' b') : ''), p[0] + ' ' + p[3](p[1]))); });
+    c.appendChild(chips);
+    return c;
+  }
+
+  function render() {
+    if (!D) return;
+    var win = +document.getElementById('win').value, minG = +document.getElementById('minGood').value,
+        minB = +document.getElementById('minBad').value, maxHi = +document.getElementById('maxHi').value,
+        region = document.getElementById('region').value;
+    var rows = [];
+    Object.keys(D.P).forEach(function (sym) {
+      if (region && D.reg[sym] !== region) return;
+      var a = analyze(D.P[sym].c, win); if (!a || !a.sig) return;
+      var f = D.F[sym] || {}, gp = goodPts(f), bp = badPts(f);
+      rows.push({ sym: sym, a: a, gp: gp, bp: bp, g: score(gp), b: score(bp) });
+    });
+    var up = rows.filter(function (r) { return r.a.sig === 'up' && r.g >= minG && r.a.hi >= -maxHi; }).sort(function (x, y) { return y.a.r6 - x.a.r6; });
+    var dn = rows.filter(function (r) { return r.a.sig === 'down' && r.b >= minB && r.a.sma < 0; }).sort(function (x, y) { return x.a.r6 - y.a.r6; });
+    fill('upList', 'upCount', up, 'up', rows.filter(function (r) { return r.a.sig === 'up'; }).length);
+    fill('downList', 'downCount', dn, 'down', rows.filter(function (r) { return r.a.sig === 'down'; }).length);
+
+    var tb = document.querySelector('#allTable tbody'); tb.textContent = '';
+    rows.sort(function (x, y) { return (x.a.sig === y.a.sig ? 0 : x.a.sig === 'up' ? -1 : 1) || y.a.r6 - x.a.r6; }).forEach(function (r) {
+      var tr = el('tr'), m = D.meta[r.sym] || {};
+      var td = el('td'); td.appendChild(el('span', null, (m.n || r.sym) + ' ')); td.appendChild(el('span', 'mono muted', r.sym)); tr.appendChild(td);
+      tr.appendChild(el('td', r.a.sig, r.a.sig === 'up' ? '▲ oben' : '▼ unten'));
+      tr.appendChild(el('td', 'r num', String(r.a.n - 1 - r.a.ev.i)));
+      tr.appendChild(el('td', 'r num', price(r.a.p, m.cur)));
+      tr.appendChild(el('td', 'r num', pctS(r.a.r6)));
+      tr.appendChild(el('td', 'r num', pctS(r.a.hi)));
+      tr.appendChild(el('td', 'r num', r.g + '/5'));
+      tr.appendChild(el('td', 'r num', r.b + '/5'));
+      tb.appendChild(tr);
+    });
+  }
+
+  function fill(listId, countId, list, dir, total) {
+    var box = document.getElementById(listId); box.textContent = '';
+    var shown = list.slice(0, 5);
+    document.getElementById(countId).textContent = shown.length + ' von ' + total + ' Ausbrüchen';
+    if (!shown.length) {
+      box.appendChild(el('div', 'empty', total
+        ? 'Heute erfüllt keine der ' + total + ' Aktien mit Ausbruch auch die Fundamental-Bedingung. Lockere oben den Score oder das Zeitfenster, oder sieh in die Tabelle unten.'
+        : 'Im gewählten Zeitfenster gibt es keinen Ausbruch in diese Richtung.'));
+      return;
+    }
+    var stack = el('div'); stack.style.display = 'flex'; stack.style.flexDirection = 'column'; stack.style.gap = '12px';
+    shown.forEach(function (r) { stack.appendChild(card(r, dir)); });
+    box.appendChild(stack);
+  }
+
+  function showStand() {
+    var t = 0; Object.keys(D.P).forEach(function (k) { t = Math.max(t, D.P[k].t1 || 0); });
+    var fmt = new Intl.DateTimeFormat('de-DE', { dateStyle: 'medium', timeStyle: 'short' });
+    var fetched = new Date(D.asof);
+    document.getElementById('when').textContent = 'Kurse abgerufen ' + fmt.format(fetched) + ' · letzter Handelstag ' + new Intl.DateTimeFormat('de-DE', { dateStyle: 'medium' }).format(new Date(t * 1000));
+    document.getElementById('universeNote').textContent = Object.keys(D.P).length + ' Aktien im Universum. Bilanzkennzahlen Stand ' + new Intl.DateTimeFormat('de-DE', { dateStyle: 'medium' }).format(new Date(D.asof)) + '.';
+  }
+
+  ['win', 'minGood', 'minBad', 'maxHi', 'region'].forEach(function (id) { document.getElementById(id).addEventListener('change', render); });
+
+
+  (function () {
+    var a = document.getElementById('refresh'), h = location.hostname, m = h.match(/^([^.]+)\.github\.io$/);
+    var repo = location.pathname.split('/').filter(Boolean)[0];
+    if (m && repo) a.href = 'https://github.com/' + m[1] + '/' + repo + '/actions/workflows/update.yml';
+    else a.hidden = true;
+  })();
+
+  fetch('data.json', { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (data) {
+    D = data;
+    showStand(); render();
+  }).catch(function () {
+    document.getElementById('upList').textContent = 'Die Daten konnten nicht geladen werden. Lade die Seite neu.';
+  });
+})();
+</script>
+</body>
+</html>
