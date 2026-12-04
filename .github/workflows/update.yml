@@ -1,10 +1,10 @@
-name: Daten aktualisieren und veröffentlichen
+name: Seite veröffentlichen
 
+# Veröffentlicht index.html und data.json auf GitHub Pages, sobald neue Daten hochgeladen werden.
+# Die Daten holt Claude auf Zuruf über den Browser der Claude Desktop-App
+# (Yahoo Finance blockt Anfragen von GitHub-Servern).
 on:
   workflow_dispatch: {}
-  schedule:
-    # Werktags alle 2 Stunden von 6 bis 22 Uhr UTC (Börsen Asien, Europa, USA)
-    - cron: "17 6-22/2 * * 1-5"
   push:
     branches: [main]
 
@@ -18,29 +18,16 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  build:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
-      - name: Kurse und Bilanzdaten holen
-        run: |
-          mkdir -p _site
-          cp index.html _site/
-          cp data.json _site/data.json
-          python scripts/update.py _site/data.json || echo "Abruf fehlgeschlagen, alter Stand bleibt online."
-      - uses: actions/upload-pages-artifact@v3
-        with:
-          path: _site
-
   deploy:
-    needs: build
     runs-on: ubuntu-latest
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
+      - uses: actions/checkout@v4
+      - run: mkdir -p _site && cp index.html data.json _site/
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
       - id: deployment
         uses: actions/deploy-pages@v4

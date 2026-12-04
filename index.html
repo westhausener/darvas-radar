@@ -112,8 +112,7 @@ td.up { color: var(--up); } td.down { color: var(--down); }
     </div>
     <div class="stand">
       <span class="when" id="when">Kursstand wird geladen …</span>
-      <a class="btn" id="refresh" href="#" target="_blank" rel="noopener">Jetzt aktualisieren</a>
-      <span class="status" id="status">Aktualisiert sich werktags alle 2 Stunden von selbst. Der Button startet die Aktualisierung sofort auf GitHub (dort „Run workflow“ klicken, nach ca. 3 Minuten neu laden).</span>
+      <span class="status" id="status">Neue Daten gibt es auf Zuruf: Schreib Claude im Projekt „Aktienscreener“ einfach „aktualisieren“. Nach ca. 2 Minuten neu laden.</span>
     </div>
   </header>
 
@@ -385,13 +384,6 @@ td.up { color: var(--up); } td.down { color: var(--down); }
 
   ['win', 'minGood', 'minBad', 'maxHi', 'region'].forEach(function (id) { document.getElementById(id).addEventListener('change', render); });
 
-
-  (function () {
-    var a = document.getElementById('refresh'), h = location.hostname, m = h.match(/^([^.]+)\.github\.io$/);
-    var repo = location.pathname.split('/').filter(Boolean)[0];
-    if (m && repo) a.href = 'https://github.com/' + m[1] + '/' + repo + '/actions/workflows/update.yml';
-    else a.hidden = true;
-  })();
 
   fetch('data.json', { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (data) {
     D = data;

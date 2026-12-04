@@ -4,18 +4,15 @@ Aktienscreener für rund 250 große Aktien aus USA, Europa, Japan, Kanada und Au
 Zeigt Ausbrüche aus der Darvas-Box nach oben (mit soliden Fundamentaldaten) und nach unten (mit schwachen).
 
 - `index.html`: die Webseite. Sie rechnet alles im Browser aus `data.json`.
-- `scripts/update.py`: holt Kurse und Bilanzkennzahlen von Yahoo Finance (öffentlich, nur Python-Standardbibliothek).
-- `.github/workflows/update.yml`: läuft werktags alle 2 Stunden und auf Knopfdruck, holt frische Daten und veröffentlicht die Seite auf GitHub Pages.
+- `scripts/browser_fetch.js`: holt Kurse und Bilanzkennzahlen von Yahoo Finance. Läuft im Browser der Claude Desktop-App auf `query1.finance.yahoo.com`, weil Yahoo Anfragen von GitHub-Servern blockt.
+- `scripts/assemble.py`: setzt die exportierten Teile zu `data.json` zusammen.
+- `scripts/update.py`: dieselbe Abfrage als Python-Skript für den eigenen Rechner (funktioniert nicht auf GitHub-Servern).
+- `.github/workflows/update.yml`: veröffentlicht die Seite auf GitHub Pages, sobald neue Daten hochgeladen werden.
 
-## Einrichten (einmalig)
+## Aktualisieren
 
-1. Repository auf GitHub anlegen (öffentlich, damit GitHub Pages und Actions kostenlos sind) und diese Dateien hochladen.
-2. Settings → Pages → Build and deployment → Source: **GitHub Actions**.
-3. Actions → „Daten aktualisieren und veröffentlichen“ → **Run workflow**.
-4. Nach ca. 3 Minuten ist die Seite unter `https://<dein-name>.github.io/<repo-name>/` erreichbar.
+Im Claude-Projekt „Aktienscreener“ „aktualisieren“ schreiben. Claude holt die Daten über die Desktop-App, lädt `data.json` hoch, und GitHub veröffentlicht die Seite in ca. 1 Minute neu.
 
-## Sofort aktualisieren
-
-Auf der Seite auf „Jetzt aktualisieren“ klicken. Das öffnet den Workflow auf GitHub, dort „Run workflow“ wählen und die Seite nach ein paar Minuten neu laden.
+Alternativ auf dem eigenen Rechner: `python scripts/update.py data.json`, dann `data.json` committen und pushen.
 
 Keine Anlageberatung.
