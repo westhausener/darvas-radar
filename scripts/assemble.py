@@ -28,6 +28,7 @@ def main(out, files):
         p = parts(f)
         if p.get("part") == "head":
             D.update({k: p[k] for k in ("meta", "reg", "F", "asof")})
+            D["fasof"] = p["asof"]  # Bilanzkennzahlen frisch abgerufen
         else:
             D["P"].update(p["P"])
     missing = set(D["reg"]) - set(D["P"])
