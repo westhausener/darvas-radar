@@ -100,7 +100,10 @@ def main(out):
                 continue
             m = R.get("meta") or {}
             meta[x["symbol"]] = {"n": m.get("shortName") or m.get("longName") or x["symbol"], "cur": m.get("currency"), "time": m.get("regularMarketTime")}
-            prices[x["symbol"]] = {"c": [p[1] for p in pairs], "t0": pairs[0][0], "t1": pairs[-1][0]}
+            prices[x["symbol"]] = {
+                "c": [p[1] for p in pairs], "t0": pairs[0][0], "t1": pairs[-1][0],
+                "d": [0] + [round((b[0] - a[0]) / 86400) for a, b in zip(pairs, pairs[1:])],
+            }
         time.sleep(0.5)
 
     F = {}

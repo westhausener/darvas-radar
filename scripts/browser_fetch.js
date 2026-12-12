@@ -18,7 +18,8 @@ for (var b = 0; b < syms.length; b += 20) {
     for (var i = 0; i < cl.length; i++) if (cl[i] != null) { c.push(Number(cl[i].toPrecision(5))); t.push(ts[i]); }
     if (c.length < 150) return;
     D.meta[x.symbol] = { n: R.meta.shortName || R.meta.longName || x.symbol, cur: R.meta.currency, time: R.meta.regularMarketTime };
-    D.P[x.symbol] = { c: c, t0: t[0], t1: t[t.length - 1] };
+    var dd = t.map(function (v, i) { return i ? Math.round((v - t[i - 1]) / 86400) : 0; });
+    D.P[x.symbol] = { c: c, t0: t[0], t1: t[t.length - 1], d: dd };
   });
 }
 function L(a) { return a && a.length ? a[a.length - 1] : null; }
