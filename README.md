@@ -6,7 +6,7 @@ Zeigt Ausbrüche aus der Darvas-Box nach oben (mit soliden Fundamentaldaten) und
 - `index.html`: die Webseite. Sie rechnet alles im Browser aus `data.json`.
 - `scripts/sheet_prices.py`: holt die aktuellen Kurse aus dem Google-Kursblatt und schreibt sie in `data.json`.
 - `scripts/make_sheet.py`: erzeugt `kursblatt.xlsx` zum Import in Google Sheets.
-- `.github/workflows/update.yml`: läuft werktags stündlich, holt die Kurse und veröffentlicht die Seite auf GitHub Pages.
+- `.github/workflows/update.yml`: läuft werktags einmal am Tag nach US-Börsenschluss, holt die Schlusskurse und veröffentlicht die Seite auf GitHub Pages.
 - `scripts/browser_fetch.js` + `scripts/assemble.py`: vollständiger Neuabruf von Kursen und Bilanzkennzahlen über Yahoo Finance im Browser der Claude Desktop-App (Yahoo blockt GitHub-Server).
 - `scripts/update.py`: derselbe Yahoo-Abruf als Python-Skript für den eigenen Rechner.
 
@@ -23,9 +23,9 @@ Einmalig einrichten:
 3. Im Repository unter Settings → Secrets and variables → Actions ein Secret `SHEET_CSV_URL` mit diesem Link anlegen.
 4. Unter Actions den Workflow einmal von Hand starten (Run workflow).
 
-Danach holt der Workflow werktags jede Stunde die Kurse (Verzögerung bis ca. 20 Min. von Google plus bis zu 1 Std.),
-aktualisiert den Kurs des laufenden Tages und hängt neue Handelstage an. Nach Handelsschluss (22 und 23 Uhr UTC)
-speichert er `data.json` im Repository. Zeilen mit `#N/A` im Blatt haben ein falsches Google-Kürzel (Spalte B), das man direkt im Blatt korrigieren kann.
+Danach holt der Workflow werktags um 22:17 UTC (23:17 Uhr deutscher Winterzeit), wenn alle Börsen geschlossen haben,
+die Schlusskurse, hängt den neuen Handelstag an und speichert `data.json` im Repository. Ein Reservelauf um 23:47 UTC
+greift, falls GitHub den ersten auslässt. Zeilen mit `#N/A` im Blatt haben ein falsches Google-Kürzel (Spalte B), das man direkt im Blatt korrigieren kann.
 Kurse, die mehr als 25 % vom letzten Schluss abweichen (falsches Kürzel oder Aktiensplit), werden übersprungen und im Workflow-Log gemeldet.
 
 ## Bilanzkennzahlen

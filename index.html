@@ -122,7 +122,7 @@ td.up { color: var(--up); } td.down { color: var(--down); }
         <button type="button" class="btn" id="reload">Aktualisieren</button>
         <span class="when" id="when">Kursstand wird geladen …</span>
       </div>
-      <span class="status" id="status" aria-live="polite">Die Kurse werden werktags stündlich automatisch aktualisiert (Verzögerung bis ca. 1 Stunde). Der Button lädt den neuesten Stand ohne Neuladen der Seite.</span>
+      <span class="status" id="status" aria-live="polite">Die Schlusskurse werden werktags einmal am Tag automatisch aktualisiert (gegen 23 Uhr). Der Button lädt den neuesten Stand ohne Neuladen der Seite.</span>
     </div>
   </header>
 
@@ -438,7 +438,7 @@ td.up { color: var(--up); } td.down { color: var(--down); }
         var fmt = new Intl.DateTimeFormat('de-DE', { dateStyle: 'medium', timeStyle: 'short' });
         status.textContent = data.asof !== before
           ? 'Neuer Datenstand geladen (Abruf ' + fmt.format(new Date(data.asof)) + ').'
-          : 'Schon aktuell (Abruf ' + fmt.format(new Date(data.asof)) + '). Neue Kurse kommen werktags stündlich.';
+          : 'Schon aktuell (Abruf ' + fmt.format(new Date(data.asof)) + '). Neue Kurse kommen werktags gegen 23 Uhr.';
       }
     }).catch(function () {
       status.classList.add('err');

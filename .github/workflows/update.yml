@@ -1,13 +1,13 @@
 name: Kurse aktualisieren und Seite veröffentlichen
 
-# Holt stündlich (werktags) die aktuellen Kurse aus dem Google-Kursblatt (GOOGLEFINANCE),
-# schreibt sie in data.json und veröffentlicht die Seite auf GitHub Pages.
+# Holt einmal am Tag (werktags nach US-Börsenschluss, 22:17 UTC) die Schlusskurse aus dem
+# Google-Kursblatt (GOOGLEFINANCE), speichert data.json im Repository und veröffentlicht die Seite.
+# Der zweite Lauf um 23:47 UTC ist nur Reserve, falls GitHub den ersten auslässt; ohne neue Kurse ändert er nichts.
 # Die Adresse des veröffentlichten Blatts steht im Repository-Secret SHEET_CSV_URL.
-# Nach Handelsschluss aller Börsen (22 und 23 Uhr UTC) und bei manuellem Start wird data.json
-# zusätzlich ins Repository geschrieben, damit die Schlusskurse erhalten bleiben.
 on:
   schedule:
-    - cron: "17 * * * 1-5"
+    - cron: "17 22 * * 1-5"
+    - cron: "47 23 * * 1-5"
   workflow_dispatch: {}
   push:
     branches: [main]
@@ -37,10 +37,6 @@ jobs:
       - name: Schlusskurse speichern
         if: github.event_name != 'push'
         run: |
-          hour=$(date -u +%H)
-          if [ "${{ github.event_name }}" != "workflow_dispatch" ] && [ "$hour" != "22" ] && [ "$hour" != "23" ]; then
-            echo "Tagsüber nur veröffentlichen, nicht speichern."; exit 0
-          fi
           git diff --quiet -- data.json && { echo "Keine neuen Kurse."; exit 0; }
           git config user.name "github-actions[bot]"
           git config user.email "41898333+github-actions[bot]@users.noreply.github.com"
