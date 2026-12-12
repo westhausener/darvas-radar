@@ -11,7 +11,9 @@ Zeigt Ausbrüche aus der Darvas-Box nach oben (mit soliden Fundamentaldaten) und
 
 ## Aktualisieren
 
-Im Claude-Projekt „Aktienscreener“ „aktualisieren“ schreiben. Claude holt die Daten über die Desktop-App, lädt `data.json` hoch, und GitHub veröffentlicht die Seite in ca. 1 Minute neu.
+Der Button „Aktualisieren“ auf der Seite lädt den zuletzt veröffentlichten Datenstand ohne Seiten-Neuladen. Neue Kurse holt er nicht selbst, weil Yahoo keine direkten Abrufe von fremden Webseiten erlaubt.
+
+Für neue Kurse im Claude-Projekt „Aktienscreener“ „aktualisieren“ schreiben. Claude holt die Daten über die Desktop-App, lädt `data.json` hoch, und GitHub veröffentlicht die Seite in ca. 1 Minute neu.
 
 Alternativ auf dem eigenen Rechner: `python scripts/update.py data.json`, dann `data.json` committen und pushen.
 

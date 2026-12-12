@@ -77,7 +77,14 @@ button { font: inherit; cursor: pointer; }
 .card .px .brk { font-family: var(--font-data); font-size: 0.82rem; }
 .col.up .brk { color: var(--up); }
 .col.down .brk { color: var(--down); }
-.card svg { grid-column: 1 / -1; width: 100%; height: 86px; display: block; }
+.chartbox { grid-column: 1 / -1; min-width: 0; }
+.chartbox svg { width: 100%; height: 86px; display: block; }
+.axis { position: relative; height: 18px; border-top: 1px solid var(--line); font-family: var(--font-data); font-size: 0.7rem; color: var(--muted); }
+.axis span { position: absolute; top: 2px; transform: translateX(-50%); white-space: nowrap; }
+.axis span::before { content: ""; position: absolute; left: 50%; top: -5px; height: 4px; border-left: 1px solid var(--line); }
+.axis span.l { transform: none; } .axis span.l::before { left: 0; }
+.axis span.r { transform: translateX(-100%); } .axis span.r::before { left: 100%; }
+.stand .row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
 .facts { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 0.82rem; color: var(--muted); }
 .facts b { font-family: var(--font-data); font-weight: 500; color: var(--fg); }
 .chips { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 6px; }
@@ -111,8 +118,11 @@ td.up { color: var(--up); } td.down { color: var(--down); }
       <p class="lede">Große Aktien aus USA, Europa, Japan, Kanada und Australien, die gerade aus ihrer Darvas-Box ausbrechen. Oben mit soliden Zahlen, unten mit schwachen.</p>
     </div>
     <div class="stand">
-      <span class="when" id="when">Kursstand wird geladen …</span>
-      <span class="status" id="status">Neue Daten gibt es auf Zuruf: Schreib Claude im Projekt „Aktienscreener“ einfach „aktualisieren“. Nach ca. 2 Minuten neu laden.</span>
+      <div class="row">
+        <button type="button" class="btn" id="reload">Aktualisieren</button>
+        <span class="when" id="when">Kursstand wird geladen …</span>
+      </div>
+      <span class="status" id="status" aria-live="polite">Der Button lädt den zuletzt veröffentlichten Datenstand. Neue Kurse holt Claude auf Zuruf: im Projekt „Aktienscreener“ „aktualisieren“ schreiben, nach ca. 2 Minuten hier auf „Aktualisieren“ klicken.</span>
     </div>
   </header>
 
@@ -277,7 +287,24 @@ td.up { color: var(--up); } td.down { color: var(--down); }
   var SVGNS = 'http://www.w3.org/2000/svg';
   function sv(tag, attrs) { var e = document.createElementNS(SVGNS, tag); for (var k in attrs) e.setAttribute(k, attrs[k]); return e; }
 
-  function chart(c, a, dir) {
+  var MON = ['Jan', 'Feb', 'Mär', 'Apr', 'Mai', 'Jun', 'Jul', 'Aug', 'Sep', 'Okt', 'Nov', 'Dez'];
+  // Datum jedes Handelstags (UTC-Mitternacht, ms). Mit Tagesabständen "d" exakt, sonst ab dem letzten Tag rückwärts über Werktage geschätzt.
+  function barDates(P) {
+    var n = P.c.length, out = new Array(n), i, day = 864e5;
+    if (P.d && P.d.length === n) {
+      var t = Math.floor(P.t0 * 1000 / day) * day;
+      for (i = 0; i < n; i++) { t += (P.d[i] || 0) * day; out[i] = t; }
+      return out;
+    }
+    var u = Math.floor(P.t1 * 1000 / day) * day;
+    for (i = n - 1; i >= 0; i--) {
+      out[i] = u;
+      do { u -= day; } while (new Date(u).getUTCDay() % 6 === 0);
+    }
+    return out;
+  }
+
+  function chart(c, a, dir, P) {
     var N = Math.min(120, c.length), off = c.length - N, s = c.slice(off);
     var W = 520, H = 86, pad = 4;
     var lo = Math.min.apply(null, s), hi = Math.max.apply(null, s);
@@ -285,6 +312,18 @@ td.up { color: var(--up); } td.down { color: var(--down); }
     var y = function (v) { return pad + (H - 2 * pad) * (1 - (v - lo) / ((hi - lo) || 1)); };
     var x = function (i) { return (W - 8) * i / (N - 1); };
     var svg = sv('svg', { viewBox: '0 0 ' + W + ' ' + H, preserveAspectRatio: 'none', role: 'img', 'aria-label': 'Kursverlauf der letzten ' + N + ' Handelstage mit Darvas-Box' });
+    var dates = barDates(P).slice(off), axis = el('div', 'axis'), lastPct = -99;
+    for (var k = 1; k < N; k++) {
+      var m0 = new Date(dates[k - 1]).getUTCMonth(), m1 = new Date(dates[k]);
+      if (m1.getUTCMonth() === m0) continue;
+      var px = x(k) / W * 100;
+      svg.appendChild(sv('line', { x1: x(k), x2: x(k), y1: 0, y2: H, stroke: 'var(--line)', 'stroke-width': '1', 'vector-effect': 'non-scaling-stroke' }));
+      if (px > 90 || px - lastPct < 12) continue;
+      var mm = m1.getUTCMonth(), lab = el('span', px < 5 ? 'l' : null, MON[mm] + (mm === 0 ? ' ' + String(m1.getUTCFullYear()).slice(2) : ''));
+      lab.style.left = px.toFixed(2) + '%'; axis.appendChild(lab); lastPct = px;
+    }
+    var endD = new Date(dates[N - 1]), endLab = el('span', 'r', endD.getUTCDate() + '.' + (endD.getUTCMonth() + 1) + '.');
+    endLab.style.left = (x(N - 1) / W * 100).toFixed(2) + '%'; axis.appendChild(endLab);
     if (a.ev) {
       var f = Math.max(0, a.ev.from - off), t = Math.max(0, a.ev.i - off);
       var rect = sv('rect', { x: x(f), y: y(a.ev.top), width: Math.max(2, x(t) - x(f)), height: Math.max(1, y(a.ev.bot) - y(a.ev.top)), fill: 'var(--box)', 'fill-opacity': '0.14', stroke: 'var(--box)', 'stroke-width': '1', 'vector-effect': 'non-scaling-stroke' });
@@ -298,7 +337,8 @@ td.up { color: var(--up); } td.down { color: var(--down); }
     svg.appendChild(sv('path', { d: d + 'L' + x(N - 1).toFixed(1) + ' ' + H + 'L0 ' + H + 'Z', fill: col, 'fill-opacity': '0.08', stroke: 'none' }));
     svg.appendChild(sv('path', { d: d, fill: 'none', stroke: col, 'stroke-width': '1.6', 'vector-effect': 'non-scaling-stroke', 'stroke-linejoin': 'round' }));
     svg.appendChild(sv('circle', { cx: x(N - 1), cy: y(s[N - 1]), r: '3', fill: col }));
-    return svg;
+    var box = el('div', 'chartbox'); box.appendChild(svg); box.appendChild(axis);
+    return box;
   }
 
   function card(r, dir) {
@@ -312,7 +352,7 @@ td.up { color: var(--up); } td.down { color: var(--down); }
     var lvl = dir === 'up' ? a.ev.top : a.ev.bot;
     px.appendChild(el('div', 'brk', pctS(a.p / lvl - 1) + (dir === 'up' ? ' über Box' : ' unter Box')));
     c.appendChild(px);
-    c.appendChild(chart(D.P[r.sym].c, a, dir));
+    c.appendChild(chart(D.P[r.sym].c, a, dir, D.P[r.sym]));
     var facts = el('div', 'facts');
     function fact(label, val) { var s = el('span', null, label + ' '); s.appendChild(el('b', null, val)); facts.appendChild(s); }
     var ago = a.n - 1 - a.ev.i;
@@ -384,13 +424,30 @@ td.up { color: var(--up); } td.down { color: var(--down); }
 
   ['win', 'minGood', 'minBad', 'maxHi', 'region'].forEach(function (id) { document.getElementById(id).addEventListener('change', render); });
 
-
-  fetch('data.json', { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (data) {
-    D = data;
-    showStand(); render();
-  }).catch(function () {
-    document.getElementById('upList').textContent = 'Die Daten konnten nicht geladen werden. Lade die Seite neu.';
-  });
+  var btn = document.getElementById('reload'), status = document.getElementById('status');
+  function load(manual) {
+    var before = D && D.asof;
+    btn.disabled = true; btn.textContent = 'Lädt …'; status.classList.remove('err');
+    return fetch('data.json?t=' + Date.now(), { cache: 'no-store' }).then(function (r) {
+      if (!r.ok) throw new Error(r.status);
+      return r.json();
+    }).then(function (data) {
+      D = data;
+      showStand(); render();
+      if (manual) {
+        var fmt = new Intl.DateTimeFormat('de-DE', { dateStyle: 'medium', timeStyle: 'short' });
+        status.textContent = data.asof !== before
+          ? 'Neuer Datenstand geladen (Abruf ' + fmt.format(new Date(data.asof)) + ').'
+          : 'Kein neuerer Datenstand veröffentlicht (Abruf ' + fmt.format(new Date(data.asof)) + '). Für neue Kurse im Projekt „Aktienscreener“ „aktualisieren“ an Claude schreiben.';
+      }
+    }).catch(function () {
+      status.classList.add('err');
+      status.textContent = 'Die Daten konnten nicht geladen werden. Versuch es gleich noch einmal.';
+      if (!D) document.getElementById('upList').textContent = 'Die Daten konnten nicht geladen werden.';
+    }).then(function () { btn.disabled = false; btn.textContent = 'Aktualisieren'; });
+  }
+  btn.addEventListener('click', function () { load(true); });
+  load(false);
 })();
 </script>
 </body>
