@@ -122,7 +122,7 @@ td.up { color: var(--up); } td.down { color: var(--down); }
         <button type="button" class="btn" id="reload">Aktualisieren</button>
         <span class="when" id="when">Kursstand wird geladen …</span>
       </div>
-      <span class="status" id="status" aria-live="polite">Der Button lädt den zuletzt veröffentlichten Datenstand. Neue Kurse holt Claude auf Zuruf: im Projekt „Aktienscreener“ „aktualisieren“ schreiben, nach ca. 2 Minuten hier auf „Aktualisieren“ klicken.</span>
+      <span class="status" id="status" aria-live="polite">Die Schlusskurse werden werktags einmal am Tag automatisch aktualisiert (gegen 23 Uhr). Der Button lädt den neuesten Stand ohne Neuladen der Seite.</span>
     </div>
   </header>
 
@@ -419,7 +419,7 @@ td.up { color: var(--up); } td.down { color: var(--down); }
     var fmt = new Intl.DateTimeFormat('de-DE', { dateStyle: 'medium', timeStyle: 'short' });
     var fetched = new Date(D.asof);
     document.getElementById('when').textContent = 'Kurse abgerufen ' + fmt.format(fetched) + ' · letzter Handelstag ' + new Intl.DateTimeFormat('de-DE', { dateStyle: 'medium' }).format(new Date(t * 1000));
-    document.getElementById('universeNote').textContent = Object.keys(D.P).length + ' Aktien im Universum. Bilanzkennzahlen Stand ' + new Intl.DateTimeFormat('de-DE', { dateStyle: 'medium' }).format(new Date(D.asof)) + '.';
+    document.getElementById('universeNote').textContent = Object.keys(D.P).length + ' Aktien im Universum. Bilanzkennzahlen Stand ' + new Intl.DateTimeFormat('de-DE', { dateStyle: 'medium' }).format(new Date(D.fasof || D.asof)) + '.';
   }
 
   ['win', 'minGood', 'minBad', 'maxHi', 'region'].forEach(function (id) { document.getElementById(id).addEventListener('change', render); });
@@ -438,7 +438,7 @@ td.up { color: var(--up); } td.down { color: var(--down); }
         var fmt = new Intl.DateTimeFormat('de-DE', { dateStyle: 'medium', timeStyle: 'short' });
         status.textContent = data.asof !== before
           ? 'Neuer Datenstand geladen (Abruf ' + fmt.format(new Date(data.asof)) + ').'
-          : 'Kein neuerer Datenstand veröffentlicht (Abruf ' + fmt.format(new Date(data.asof)) + '). Für neue Kurse im Projekt „Aktienscreener“ „aktualisieren“ an Claude schreiben.';
+          : 'Schon aktuell (Abruf ' + fmt.format(new Date(data.asof)) + '). Neue Kurse kommen werktags gegen 23 Uhr.';
       }
     }).catch(function () {
       status.classList.add('err');

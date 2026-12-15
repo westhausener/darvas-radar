@@ -1,15 +1,19 @@
-name: Seite veröffentlichen
+name: Kurse aktualisieren und Seite veröffentlichen
 
-# Veröffentlicht index.html und data.json auf GitHub Pages, sobald neue Daten hochgeladen werden.
-# Die Daten holt Claude auf Zuruf über den Browser der Claude Desktop-App
-# (Yahoo Finance blockt Anfragen von GitHub-Servern).
+# Holt einmal am Tag (werktags nach US-Börsenschluss, 22:17 UTC) die Schlusskurse aus dem
+# Google-Kursblatt (GOOGLEFINANCE), speichert data.json im Repository und veröffentlicht die Seite.
+# Der zweite Lauf um 23:47 UTC ist nur Reserve, falls GitHub den ersten auslässt; ohne neue Kurse ändert er nichts.
+# Die Adresse des veröffentlichten Blatts steht im Repository-Secret SHEET_CSV_URL.
 on:
+  schedule:
+    - cron: "17 22 * * 1-5"
+    - cron: "47 23 * * 1-5"
   workflow_dispatch: {}
   push:
     branches: [main]
 
 permissions:
-  contents: read
+  contents: write
   pages: write
   id-token: write
 
@@ -25,6 +29,19 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
+      - name: Kurse aus dem Kursblatt holen
+        if: github.event_name != 'push'
+        env:
+          SHEET_CSV_URL: ${{ secrets.SHEET_CSV_URL }}
+        run: python3 scripts/sheet_prices.py data.json
+      - name: Schlusskurse speichern
+        if: github.event_name != 'push'
+        run: |
+          git diff --quiet -- data.json && { echo "Keine neuen Kurse."; exit 0; }
+          git config user.name "github-actions[bot]"
+          git config user.email "41898333+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Kurse $(date -u +%Y-%m-%d)" -- data.json
+          git push
       - run: mkdir -p _site && cp index.html data.json _site/
       - uses: actions/upload-pages-artifact@v3
         with:

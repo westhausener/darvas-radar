@@ -4,17 +4,33 @@ Aktienscreener für rund 250 große Aktien aus USA, Europa, Japan, Kanada und Au
 Zeigt Ausbrüche aus der Darvas-Box nach oben (mit soliden Fundamentaldaten) und nach unten (mit schwachen).
 
 - `index.html`: die Webseite. Sie rechnet alles im Browser aus `data.json`.
-- `scripts/browser_fetch.js`: holt Kurse und Bilanzkennzahlen von Yahoo Finance. Läuft im Browser der Claude Desktop-App auf `query1.finance.yahoo.com`, weil Yahoo Anfragen von GitHub-Servern blockt.
-- `scripts/assemble.py`: setzt die exportierten Teile zu `data.json` zusammen.
-- `scripts/update.py`: dieselbe Abfrage als Python-Skript für den eigenen Rechner (funktioniert nicht auf GitHub-Servern).
-- `.github/workflows/update.yml`: veröffentlicht die Seite auf GitHub Pages, sobald neue Daten hochgeladen werden.
+- `scripts/sheet_prices.py`: holt die aktuellen Kurse aus dem Google-Kursblatt und schreibt sie in `data.json`.
+- `scripts/make_sheet.py`: erzeugt `kursblatt.xlsx` zum Import in Google Sheets.
+- `.github/workflows/update.yml`: läuft werktags einmal am Tag nach US-Börsenschluss, holt die Schlusskurse und veröffentlicht die Seite auf GitHub Pages.
+- `scripts/browser_fetch.js` + `scripts/assemble.py`: vollständiger Neuabruf von Kursen und Bilanzkennzahlen über Yahoo Finance im Browser der Claude Desktop-App (Yahoo blockt GitHub-Server).
+- `scripts/update.py`: derselbe Yahoo-Abruf als Python-Skript für den eigenen Rechner.
 
-## Aktualisieren
+## Kurse: automatisch über ein Google-Kursblatt
 
-Der Button „Aktualisieren“ auf der Seite lädt den zuletzt veröffentlichten Datenstand ohne Seiten-Neuladen. Neue Kurse holt er nicht selbst, weil Yahoo keine direkten Abrufe von fremden Webseiten erlaubt.
+Yahoo Finance und Stooq lassen sich von GitHub-Servern aus nicht mehr abrufen, kostenlose APIs mit
+Schlüssel (Financial Modeling Prep, Twelve Data, Alpha Vantage) decken außerhalb der USA zu wenig ab.
+Google Sheets mit `GOOGLEFINANCE` kennt dagegen alle hier verwendeten Börsen.
 
-Für neue Kurse im Claude-Projekt „Aktienscreener“ „aktualisieren“ schreiben. Claude holt die Daten über die Desktop-App, lädt `data.json` hoch, und GitHub veröffentlicht die Seite in ca. 1 Minute neu.
+Einmalig einrichten:
 
-Alternativ auf dem eigenen Rechner: `python scripts/update.py data.json`, dann `data.json` committen und pushen.
+1. `kursblatt.xlsx` in Google Drive hochladen und mit Google Sheets öffnen (Datei → Als Google Tabellen speichern).
+2. Datei → Freigeben → Im Web veröffentlichen → Blatt „Kurse“, Format „Kommagetrennte Werte (.csv)“ → Veröffentlichen. Den Link kopieren.
+3. Im Repository unter Settings → Secrets and variables → Actions ein Secret `SHEET_CSV_URL` mit diesem Link anlegen.
+4. Unter Actions den Workflow einmal von Hand starten (Run workflow).
+
+Danach holt der Workflow werktags um 22:17 UTC (23:17 Uhr deutscher Winterzeit), wenn alle Börsen geschlossen haben,
+die Schlusskurse, hängt den neuen Handelstag an und speichert `data.json` im Repository. Ein Reservelauf um 23:47 UTC
+greift, falls GitHub den ersten auslässt. Zeilen mit `#N/A` im Blatt haben ein falsches Google-Kürzel (Spalte B), das man direkt im Blatt korrigieren kann.
+Kurse, die mehr als 25 % vom letzten Schluss abweichen (falsches Kürzel oder Aktiensplit), werden übersprungen und im Workflow-Log gemeldet.
+
+## Bilanzkennzahlen
+
+Die ändern sich nur quartalsweise und kommen weiterhin aus Yahoo. Zum Auffrischen im Claude-Projekt
+„Aktienscreener“ „Bilanzdaten aktualisieren“ schreiben (vollständiger Neuabruf über die Desktop-App, siehe oben).
 
 Keine Anlageberatung.

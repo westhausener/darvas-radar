@@ -1,4 +1,4 @@
-"""Holt Kurse (1 Jahr, täglich) und Bilanzkennzahlen von Yahoo Finance und schreibt data.json.
+"""Holt Kurse (1 Jahr, täglich) und Bilanzkennzahlen von Yahoo Finance und schreibt data.json (nur auf dem eigenen Rechner, Yahoo blockt GitHub-Server).
 
 Nur Standardbibliothek. Aufruf: python scripts/update.py [ausgabe.json]
 """
